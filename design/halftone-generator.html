@@ -54,6 +54,13 @@ h1 b{color:var(--acc);font-weight:800}
 .png{display:flex}
 .png select{border:1px solid var(--acc);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);padding:0 8px;min-height:44px;font-size:15px}
 .png .pri{border-radius:0 8px 8px 0}
+.anim{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.anim .as{flex:1 1 200px;display:block;font-size:14px;color:var(--mute)}
+.anim .as span{display:flex;justify-content:space-between;gap:8px}
+.anim output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.anim .tog{display:flex;align-items:center;gap:10px;font-size:15px;min-height:36px;cursor:pointer}
+.anim .tog input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+#animBtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #msg{min-height:1.5em;margin:8px 0 0;font-size:14px;color:var(--mute)}
 </style>
 <main class="wrap app">
@@ -69,6 +76,12 @@ h1 b{color:var(--acc);font-weight:800}
 <span class="png"><select id="pngScale" aria-label="PNG-Größe"></select><button class="btn pri" id="dlPng">PNG</button></span>
 <button class="btn" id="copySvg">SVG-Code kopieren</button>
 </div>
+</div>
+<div class="anim">
+<button class="btn" id="animBtn" aria-pressed="false">▶ Animation</button>
+<label class="as" for="animSpeed"><span>Tempo: langsam ← → schnell <output id="o-animSpeed"></output></span><input type="range" id="animSpeed" min="0" max="100"></label>
+<label class="as" for="animRandom"><span>Bewegung: gleichmäßig ← → zufällig <output id="o-animRandom"></output></span><input type="range" id="animRandom" min="0" max="100"></label>
+<label class="tog"><input type="checkbox" id="animShapes"><span>Formen und Raster mit wechseln</span></label>
 </div>
 <p id="msg" role="status"></p>
 </section>
@@ -108,7 +121,7 @@ input[type=number],select.f{width:100%;border:1px solid var(--line);border-radiu
 
 <script>
 {
-const DEF={w:1600,h:1000,type:'linear',angle:0,cx:50,cy:50,radius:100,mirror:false,start:0,end:100,curve:1,invert:false,area:true,grid:'square',spacing:24,gridAngle:45,shape:'circle',maxSize:145,minSize:0,rot:0,shape2On:false,shape2:'square',switchAt:50,scatter:0,bgOn:true,bg:'#ffffff',c1:'#111111',colorOn:false,c2:'#e6007e',jitterSize:0,jitterPos:0,seed:1,pngScale:2};
+const DEF={w:1600,h:1000,type:'linear',angle:0,cx:50,cy:50,radius:100,mirror:false,start:0,end:100,curve:1,invert:false,area:true,grid:'square',spacing:24,gridAngle:45,shape:'circle',maxSize:145,minSize:0,rot:0,shape2On:false,shape2:'square',switchAt:50,scatter:0,bgOn:true,bg:'#ffffff',c1:'#111111',colorOn:false,c2:'#e6007e',jitterSize:0,jitterPos:0,seed:1,pngScale:2,animSpeed:50,animRandom:30,animShapes:false};
 const S={...DEF};
 try{const st=JSON.parse(localStorage.getItem('halftone-v1')||'null');if(st)for(const k in DEF)if(k in st&&typeof st[k]===typeof DEF[k])S[k]=st[k]}catch(e){}
 
@@ -238,7 +251,8 @@ function ctl(c){
 }
 panel.innerHTML=SEC.map(([t,cs,open])=>`<details${open?' open':''}><summary>${t}</summary><div class="sec">${cs.map(ctl).join('')}</div></details>`).join('');
 
-const fmtNum=(k,v)=>k==='curve'?v.toFixed(2).replace('.',','):Math.round(v)+(UNIT[k]||'');
+const animDur=()=>20*Math.pow(.5,S.animSpeed/100*5.3);
+const fmtNum=(k,v)=>k==='animSpeed'?'alle '+animDur().toFixed(1).replace('.',',')+' s':k==='animRandom'?Math.round(v)+' %':k==='curve'?v.toFixed(2).replace('.',','):Math.round(v)+(UNIT[k]||'');
 function syncUI(){
  for(const k in S){
   const el=$(k);
@@ -357,6 +371,38 @@ $('dlPng').addEventListener('click',()=>{
  c.toBlob(b=>{if(!b){msg('PNG zu groß für diesen Browser, kleinere Größe wählen.');return}offer(base()+(sc>1?'@'+sc+'x':'')+'.png',b)},'image/png');
 });
 $('copySvg').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(svgString());msg('SVG-Code kopiert. In Illustrator, Figma oder Inkscape einfach einfügen.')}catch(e){msg('Kopieren wurde vom Browser blockiert.')}});
+/* animation */
+const ANUM={angle:[0,360],cx:[15,85],cy:[15,85],radius:[40,140],start:[0,30],end:[60,100],curve:[.5,2.5],spacing:[14,40],gridAngle:[0,90],maxSize:[90,160],minSize:[0,30],rot:[0,180],jitterSize:[0,30]};
+const hsl=(h,s,l)=>{h=((h%360)+360)%360;const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)};
+const A={on:false,from:null,to:null,t0:0,dur:1,ease:0,mixE:0,ui:0};
+const pickA=()=>{const r=Math.random,o={};for(const k in ANUM){const[a,b]=ANUM[k];o[k]=a+r()*(b-a)}
+ const h=r()*360,dark=r()<.5;o.bg=hsl(h+r()*60-30,dark?.4:.55,dark?.1:.93);o.c1=hsl(h+(r()<.5?180:30)+r()*40,.85,dark?.62:.42);o.c2=hsl(h+90+r()*180,.85,dark?.6:.45);return o};
+const grabA=()=>{const o={};for(const k in ANUM)o[k]=S[k];o.bg=S.bg;o.c1=S.c1;o.c2=S.c2;return o};
+function segA(now){
+ const rnd=S.animRandom/100;A.from=grabA();A.to=pickA();A.t0=now;
+ A.dur=animDur()*1000*(1+(Math.random()*2-1)*.75*rnd);A.ease=Math.floor(Math.random()*3);A.mixE=rnd;
+ if(S.animShapes&&Math.random()<.45){S.shape=SHAPES[Math.floor(Math.random()*SHAPES.length)][0];if(Math.random()<.4)S.grid=Math.random()<.5?'hex':'square'}
+}
+function easeA(p){const v=A.ease===0?p*p*(3-2*p):A.ease===1?p*p:1-(1-p)*(1-p);return p+(v-p)*A.mixE}
+function tickA(now){
+ if(!A.on)return;
+ let p=(now-A.t0)/A.dur;if(p>=1){segA(now);p=0}
+ const e=easeA(p);
+ for(const k in ANUM)S[k]=A.from[k]+(A.to[k]-A.from[k])*e;
+ S.bg=mix(A.from.bg,A.to.bg,e);S.c1=mix(A.from.c1,A.to.c1,e);S.c2=mix(A.from.c2,A.to.c2,e);
+ render();
+ if(now-A.ui>200){A.ui=now;syncUI()}
+ requestAnimationFrame(tickA);
+}
+function setAnim(on){
+ if(A.on===on)return;A.on=on;const b=$('animBtn');b.setAttribute('aria-pressed',String(on));b.textContent=on?'■ Stopp':'▶ Animation';
+ if(on){if(S.spacing<14)S.spacing=14;S.bgOn=true;S.shape2On=false;segA(performance.now());requestAnimationFrame(tickA)}
+ else{for(const k of['spacing','angle','gridAngle','rot','cx','cy','radius','start','end','maxSize','minSize','jitterSize'])S[k]=Math.round(S[k]);S.curve=Math.round(S.curve*20)/20;changed()}
+}
+$('animBtn').addEventListener('click',()=>setAnim(!A.on));
+for(const id of['animSpeed','animRandom'])$(id).addEventListener('input',e=>{S[id]=+e.target.value;syncUI();save()});
+$('animShapes').addEventListener('change',e=>{S.animShapes=e.target.checked;save()});
+$('presets').addEventListener('click',e=>{if(e.target.closest('button[data-p]'))setAnim(false)},true);
 $('pngScale').addEventListener('change',e=>{S.pngScale=+e.target.value;save()});
 $('undo').addEventListener('click',()=>{if(hist.i>0)restore(-1)});
 $('redo').addEventListener('click',()=>{if(hist.i<hist.a.length-1)restore(1)});
