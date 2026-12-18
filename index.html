@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design-Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3ef,#111);--panel:light-dark(#fff,#1b1b1a);--ink:light-dark(#121212,#f2f2ee);--mute:light-dark(#61615d,#a6a6a1);--line:light-dark(#dddcd6,#2f2f2d);--acc:#e6007e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:40px clamp(14px,4vw,28px)}
+h1{margin:0 0 6px;font-weight:800;font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em}
+h1 b{color:var(--acc)}
+p.sub{margin:0 0 28px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;color:inherit;text-decoration:none}
+.card:hover,.card:focus-visible{border-color:var(--acc);outline:none}
+.card b{font-size:19px}
+.card p{margin:6px 0 0;color:var(--mute);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>Design<b>.</b>Tools</h1>
+<p class="sub">Kleine Werkzeuge für Grafik und Gestaltung, direkt im Browser.</p>
+<div class="grid">
+<a class="card" href="design/halftone-generator.html"><b>Halftone-Generator</b><p>Punkt-Verläufe in allen Formen und Farben einstellen und als SVG oder PNG herunterladen.</p></a>
+</div>
+</main>
+</body>
+</html>

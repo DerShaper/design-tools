@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halftone-Verlauf</title>
+<meta name="claude:search" content="Ein Generator für Halftone-Verläufe: Punkte, die von einer vollen Farbfläche aus immer kleiner werden. Man stellt Punktform, Raster, Richtung, Auslauf, Farben und Formwechsel ein und sieht das Ergebnis live. Export als SVG-Vektordatei oder PNG. Auch bekannt als Rasterverlauf, Halbtonraster, Dot Gradient oder Halftone Fade.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3ef,#111111);--panel:light-dark(#ffffff,#1b1b1a);--well:light-dark(#e6e6e0,#080808);--ink:light-dark(#121212,#f2f2ee);--mute:light-dark(#61615d,#a6a6a1);--line:light-dark(#dddcd6,#2f2f2d);--acc:#e6007e;--accInk:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1440px;margin:0 auto;padding-inline:clamp(12px,2.5vw,28px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:18px 0 10px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+h1{margin:0;font-weight:800;font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.02em}
+h1 b{color:var(--acc);font-weight:800}
+.top p{margin:0;color:var(--mute)}
+</style>
+<header class="top"><div class="wrap">
+<h1>Halftone<b>.</b>Verlauf</h1>
+<p>Punkte einstellen, Verlauf formen, als SVG oder PNG speichern. <a href="../" style="color:inherit">Alle Design-Tools</a></p>
+</div></header>
+
+<style>
+.app{display:grid;gap:18px;padding-bottom:40px}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.view{position:sticky;top:12px}}
+.presets{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:thin}
+.presets button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:9px 15px;min-height:40px;font-size:14px;font-weight:600}
+.presets button:hover{border-color:var(--ink)}
+.presets .surp{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--well);border-radius:12px;display:grid;place-items:center;padding:16px;min-height:280px}
+#cv{display:block;box-shadow:0 2px 14px rgb(0 0 0/.18);background:repeating-conic-gradient(#cfcfcf 0 25%,#fff 0 50%) 0 0/16px 16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;padding-top:12px}
+#info{color:var(--mute);font-size:14px}
+#info.warn{color:var(--acc)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:10px 14px;min-height:44px;font-weight:600;font-size:15px}
+.btn:hover{border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.pri:hover{border-color:var(--ink)}
+.png{display:flex}
+.png select{border:1px solid var(--acc);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);padding:0 8px;min-height:44px;font-size:15px}
+.png .pri{border-radius:0 8px 8px 0}
+#msg{min-height:1.5em;margin:8px 0 0;font-size:14px;color:var(--mute)}
+</style>
+<main class="wrap app">
+<section class="view">
+<div class="presets" id="presets" aria-label="Vorlagen"></div>
+<div class="stage" id="stage"><canvas id="cv" aria-label="Vorschau des Halftone-Verlaufs"></canvas></div>
+<div class="bar">
+<span id="info"></span>
+<div class="acts">
+<button class="btn" id="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">↶</button>
+<button class="btn" id="redo" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen">↷</button>
+<button class="btn pri" id="dlSvg">SVG herunterladen</button>
+<span class="png"><select id="pngScale" aria-label="PNG-Größe"></select><button class="btn pri" id="dlPng">PNG</button></span>
+<button class="btn" id="copySvg">SVG-Code kopieren</button>
+</div>
+</div>
+<p id="msg" role="status"></p>
+</section>
+
+<style>
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:0}
+summary{list-style:none;cursor:pointer;padding:14px 18px;font-weight:800;font-size:17px;display:flex;justify-content:space-between;align-items:center;min-height:48px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-weight:400;font-size:22px;color:var(--mute)}
+details[open] summary::after{content:"–"}
+.sec{padding:0 18px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px 12px}
+.ctl{grid-column:1/-1}
+.ctl.half{grid-column:auto}
+.ctl[hidden]{display:none}
+.ctl label,.ctl .lab{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute);margin-bottom:2px}
+.ctl output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px;margin:0}
+input[type=number],select.f{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;min-height:44px;font-size:16px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1 1 0;border:0;background:transparent;min-height:42px;padding:6px 8px;font-size:14px;font-weight:600;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.shapes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.shapes button{border:1px solid var(--line);background:var(--bg);border-radius:8px;aspect-ratio:1;min-height:40px;display:grid;place-items:center;padding:6px}
+.shapes svg{width:100%;height:100%;fill:currentColor}
+.shapes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tog{display:flex!important;align-items:center;gap:10px;font-size:15px;color:var(--ink)!important;cursor:pointer;min-height:36px}
+.tog input{width:20px;height:20px;accent-color:var(--acc);margin:0;flex:none}
+.colr{display:flex!important;align-items:center;gap:12px;color:var(--ink)!important;font-size:15px;cursor:pointer}
+.colr input{width:52px;height:40px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;flex:none;cursor:pointer}
+.small{font-size:14px;min-height:40px;padding:8px 12px}
+</style>
+<aside class="panel" id="panel" aria-label="Einstellungen"></aside>
+</main>
+
+<script>
+{
+const DEF={w:1600,h:1000,type:'linear',angle:0,cx:50,cy:50,radius:100,mirror:false,start:0,end:100,curve:1,invert:false,area:true,grid:'square',spacing:24,gridAngle:45,shape:'circle',maxSize:145,minSize:0,rot:0,shape2On:false,shape2:'square',switchAt:50,scatter:0,bgOn:true,bg:'#ffffff',c1:'#111111',colorOn:false,c2:'#e6007e',jitterSize:0,jitterPos:0,seed:1,pngScale:2};
+const S={...DEF};
+try{const st=JSON.parse(localStorage.getItem('halftone-v1')||'null');if(st)for(const k in DEF)if(k in st&&typeof st[k]===typeof DEF[k])S[k]=st[k]}catch(e){}
+
+const SHAPES=[['circle','Kreis'],['square','Quadrat'],['diamond','Raute'],['triangle','Dreieck'],['hexagon','Sechseck'],['star','Stern'],['plus','Kreuz'],['line','Linie']];
+const FORMATS=[['1600x1000','Querformat 1600 × 1000'],['1920x1080','Full HD 1920 × 1080'],['3840x2160','4K 3840 × 2160'],['1080x1080','Quadrat 1080 × 1080'],['1080x1350','Instagram-Post 1080 × 1350'],['1080x1920','Story 1080 × 1920'],['3000x1000','Banner 3000 × 1000'],['2480x3508','A4 hoch (300 dpi)'],['3508x2480','A4 quer (300 dpi)']];
+const isR=s=>s.type==='radial';
+const SEC=[
+['Format',[{t:'fmt'},{k:'w',t:'num',l:'Breite (px)',min:50,max:8000},{k:'h',t:'num',l:'Höhe (px)',min:50,max:8000}],true],
+['Verlauf',[
+ {k:'type',t:'seg',l:'Art',o:[['linear','Linear'],['radial','Kreisförmig'],['edge','Vom Rand']]},
+ {k:'angle',t:'range',l:'Richtung',min:0,max:360,u:'°',c:s=>s.type==='linear'},
+ {k:'cx',t:'range',l:'Mitte waagrecht',min:0,max:100,u:' %',c:isR},
+ {k:'cy',t:'range',l:'Mitte senkrecht',min:0,max:100,u:' %',c:isR},
+ {k:'radius',t:'range',l:'Radius',min:5,max:200,u:' %',c:isR},
+ {k:'start',t:'range',l:'Verlauf beginnt bei',min:0,max:100,u:' %'},
+ {k:'end',t:'range',l:'Verlauf endet bei',min:0,max:100,u:' %'},
+ {k:'curve',t:'range',l:'Auslauf: sanft ← → schnell',min:.2,max:4,step:.05},
+ {k:'area',t:'tog',l:'Gleichmäßiger Tonwert (wie im Druck)'},
+ {k:'mirror',t:'tog',l:'Spiegeln (voll an beiden Enden)'},
+ {k:'invert',t:'tog',l:'Umkehren'}],true],
+['Raster',[
+ {k:'grid',t:'seg',l:'Anordnung',o:[['square','Gerade Reihen'],['hex','Versetzt']]},
+ {k:'spacing',t:'range',l:'Punktabstand',min:6,max:150,u:' px'},
+ {k:'gridAngle',t:'range',l:'Rasterwinkel',min:0,max:90,u:'°'}],true],
+['Punkte',[
+ {k:'shape',t:'shape',l:'Form'},
+ {k:'maxSize',t:'range',l:'Größte Punkte',min:0,max:200,u:' %'},
+ {k:'minSize',t:'range',l:'Kleinste Punkte',min:0,max:100,u:' %'},
+ {k:'rot',t:'range',l:'Drehung der Punkte',min:0,max:180,u:'°'},
+ {k:'shape2On',t:'tog',l:'Form wechselt im Verlauf'},
+ {k:'shape2',t:'shape',l:'Zweite Form',c:s=>s.shape2On},
+ {k:'switchAt',t:'range',l:'Wechsel bei',min:0,max:100,u:' %',c:s=>s.shape2On},
+ {k:'scatter',t:'range',l:'Übergang verstreuen',min:0,max:100,u:' %',c:s=>s.shape2On}],true],
+['Farben',[
+ {k:'c1',t:'col',l:'Punktfarbe'},
+ {k:'colorOn',t:'tog',l:'Punkte wechseln die Farbe'},
+ {k:'c2',t:'col',l:'Zweite Punktfarbe',c:s=>s.colorOn},
+ {k:'bgOn',t:'tog',l:'Hintergrund (aus = transparent)'},
+ {k:'bg',t:'col',l:'Hintergrundfarbe',c:s=>s.bgOn},
+ {t:'swap'}],true],
+['Zufall',[
+ {k:'jitterSize',t:'range',l:'Größe variieren',min:0,max:100,u:' %'},
+ {k:'jitterPos',t:'range',l:'Position variieren',min:0,max:100,u:' %'},
+ {t:'seed'}],false]
+];
+const COND={},UNIT={};
+
+/* ---------- shapes ---------- */
+const f2=v=>Math.round(v*100)/100;
+const poly=(n,R,st)=>Array.from({length:n},(_,i)=>{const a=(st+i*360/n)*Math.PI/180;return[Math.cos(a)*R,Math.sin(a)*R]});
+const LOCAL={
+ square:r=>[[-r,-r],[r,-r],[r,r],[-r,r]],
+ diamond:r=>poly(4,r*1.3,-90),
+ triangle:r=>poly(3,r*1.28,-90),
+ hexagon:r=>poly(6,r*1.08,-90),
+ star:r=>Array.from({length:10},(_,i)=>{const a=(-90+i*36)*Math.PI/180,R=i%2?r*.5:r*1.3;return[Math.cos(a)*R,Math.sin(a)*R]}),
+ plus:r=>{const a=r*.36,L=r*1.15;return[[-a,-L],[a,-L],[a,-a],[L,-a],[L,a],[a,a],[a,L],[-a,L],[-a,a],[-L,a],[-L,-a],[-a,-a]]}
+};
+function shapePath(sh,x,y,s,rot,sp){
+ const r=s/2;
+ if(sh==='circle')return`M${f2(x-r)} ${f2(y)}a${f2(r)} ${f2(r)} 0 1 1 ${f2(s)} 0a${f2(r)} ${f2(r)} 0 1 1 ${f2(-s)} 0z`;
+ const L=sp/2+.3,pts=sh==='line'?[[-L,-r],[L,-r],[L,r],[-L,r]]:LOCAL[sh](r);
+ const c=Math.cos(rot),si=Math.sin(rot);
+ return'M'+pts.map(([px,py])=>f2(x+px*c-py*si)+' '+f2(y+px*si+py*c)).join('L')+'z';
+}
+
+/* ---------- build ---------- */
+function rng(seed){let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]};
+const mix=(a,b,t)=>{const A=rgb(a),B=rgb(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+const cl=v=>v<0?0:v>1?1:v;
+
+function build(){
+ const w=S.w,h=S.h,sp=S.spacing,g=S.gridAngle*Math.PI/180;
+ const R=Math.hypot(w,h)/2+sp*2,hex=S.grid==='hex',rh=hex?sp*Math.sqrt(3)/2:sp;
+ const NI=Math.ceil(R/sp)+1,NJ=Math.ceil(R/rh)+1,cg=Math.cos(g),sg=Math.sin(g),mx=w/2,my=h/2;
+ const rand=rng(S.seed*9973+7),groups=new Map();let n=0;
+ const a=S.angle*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),half=(Math.abs(w*dx)+Math.abs(h*dy))/2||1;
+ const rcx=S.cx/100*w,rcy=S.cy/100*h,rr=Math.max(1,S.radius/100*Math.hypot(w,h)/2),eh=Math.min(w,h)/2;
+ const st=S.start/100,en=Math.max(S.end/100,st+.001),rot=g+S.rot*Math.PI/180,m=sp*1.6;
+ const c1=/^#[0-9a-f]{6}$/i.test(S.c1)?S.c1:'#111111',c2=/^#[0-9a-f]{6}$/i.test(S.c2)?S.c2:'#e6007e';
+ for(let j=-NJ;j<=NJ;j++)for(let i=-NI;i<=NI;i++){
+  const gx=i*sp+(hex&&(j&1)?sp/2:0),gy=j*rh;
+  let x=mx+gx*cg-gy*sg,y=my+gx*sg+gy*cg;
+  if(x<-m||y<-m||x>w+m||y>h+m)continue;
+  const r1=rand(),r2=rand(),r3=rand(),r4=rand();
+  if(S.jitterPos){x+=(r1-.5)*S.jitterPos/100*sp*1.4;y+=(r2-.5)*S.jitterPos/100*sp*1.4}
+  let t=S.type==='linear'?((x-mx)*dx+(y-my)*dy+half)/(2*half):S.type==='radial'?Math.hypot(x-rcx,y-rcy)/rr:Math.min(x,y,w-x,h-y)/eh;
+  t=cl(t);
+  if(S.mirror)t=1-Math.abs(2*t-1);
+  const u=cl((t-st)/(en-st));
+  let sh=S.shape;
+  if(S.shape2On&&u>S.switchAt/100+(r4-.5)*S.scatter/100)sh=S.shape2;
+  let f=Math.pow(1-u,S.curve);
+  if(S.invert)f=1-f;
+  if(S.area&&sh!=='line')f=Math.sqrt(f);
+  let s=(S.minSize+(S.maxSize-S.minSize)*f)/100*sp;
+  if(S.jitterSize)s*=1+(r3-.5)*2*S.jitterSize/100;
+  if(s<.25)continue;
+  const col=S.colorOn?mix(c1,c2,Math.round(u*48)/48):c1;
+  let arr=groups.get(col);if(!arr)groups.set(col,arr=[]);
+  arr.push(shapePath(sh,x,y,s,rot,sp));n++;
+ }
+ return{groups,n};
+}
+let ck='',cache=null;
+function getBuild(){const key=JSON.stringify({...S,pngScale:0});if(key!==ck){cache=build();ck=key}return cache}
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const panel=$('panel'),cv=$('cv'),stage=$('stage');
+const icon=v=>`<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="${v==='line'?shapePath('line',0,0,7,0,20):shapePath(v,0,0,13,0,10)}"/></svg>`;
+function ctl(c){
+ if(c.c)COND[c.k]=c.c;if(c.u!==undefined)UNIT[c.k]=c.u;
+ const k=c.k;
+ switch(c.t){
+ case'fmt':return`<div class="ctl"><label for="fmt">Vorlage</label><select class="f" id="fmt"><option value="custom">Eigene Größe</option>${FORMATS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></div>`;
+ case'num':return`<div class="ctl half" data-k="${k}"><label for="${k}">${c.l}</label><input type="number" id="${k}" min="${c.min}" max="${c.max}" step="1" inputmode="numeric"></div>`;
+ case'range':return`<div class="ctl" data-k="${k}"><label for="${k}"><span>${c.l}</span><output id="o-${k}"></output></label><input type="range" id="${k}" min="${c.min}" max="${c.max}" step="${c.step||1}"></div>`;
+ case'seg':return`<div class="ctl" data-k="${k}"><span class="lab">${c.l}</span><div class="seg">${c.o.map(([v,t])=>`<button type="button" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`;
+ case'shape':return`<div class="ctl" data-k="${k}"><span class="lab">${c.l}</span><div class="shapes">${SHAPES.map(([v,t])=>`<button type="button" data-k="${k}" data-v="${v}" title="${t}" aria-label="${t}">${icon(v)}</button>`).join('')}</div></div>`;
+ case'tog':return`<label class="ctl tog" data-k="${k}"><input type="checkbox" id="${k}"><span>${c.l}</span></label>`;
+ case'col':return`<label class="ctl colr" data-k="${k}"><input type="color" id="${k}"><span>${c.l}</span></label>`;
+ case'swap':return`<div class="ctl"><button type="button" class="btn small" id="swap">Punkt- und Hintergrundfarbe tauschen</button></div>`;
+ case'seed':return`<div class="ctl"><button type="button" class="btn small" id="seed">Zufall neu würfeln</button></div>`;
+ }
+}
+panel.innerHTML=SEC.map(([t,cs,open])=>`<details${open?' open':''}><summary>${t}</summary><div class="sec">${cs.map(ctl).join('')}</div></details>`).join('');
+
+const fmtNum=(k,v)=>k==='curve'?v.toFixed(2).replace('.',','):Math.round(v)+(UNIT[k]||'');
+function syncUI(){
+ for(const k in S){
+  const el=$(k);
+  if(el){
+   if(el.type==='checkbox')el.checked=S[k];
+   else if(document.activeElement!==el||el.type!=='number')el.value=S[k];
+  }
+  const o=$('o-'+k);if(o)o.textContent=fmtNum(k,S[k]);
+ }
+ document.querySelectorAll('button[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(S[b.dataset.k]===b.dataset.v)));
+ document.querySelectorAll('.ctl[data-k]').forEach(d=>{const f=COND[d.dataset.k];d.hidden=!!f&&!f(S)});
+ const key=S.w+'x'+S.h;$('fmt').value=FORMATS.some(f=>f[0]===key)?key:'custom';
+ const ps=$('pngScale');
+ ps.innerHTML=[1,2,3,4].map(s=>{const W=S.w*s,H=S.h*s,ok=W<=16000&&H<=16000&&W*H<=180e6;return`<option value="${s}"${ok?'':' disabled'}>${s}× · ${W} × ${H}</option>`}).join('');
+ if(ps.querySelector(`option[value="${S.pngScale}"]:not([disabled])`))ps.value=S.pngScale;else{ps.value='1';S.pngScale=1}
+ $('undo').disabled=hist.i<=0;$('redo').disabled=hist.i>=hist.a.length-1;
+}
+
+let raf=0;
+const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
+function paint(x,sc,g){
+ x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,x.canvas.width,x.canvas.height);
+ x.setTransform(sc,0,0,sc,0,0);
+ if(S.bgOn){x.fillStyle=S.bg;x.fillRect(0,0,S.w,S.h)}
+ for(const[c,a]of g.groups){x.fillStyle=c;x.fill(new Path2D(a.join('')))}
+}
+function render(){
+ const g=getBuild();
+ const aw=Math.max(100,stage.clientWidth-32),ah=Math.max(240,innerWidth>=900?innerHeight-250:innerHeight*.55);
+ const k=Math.min(aw/S.w,ah/S.h),cw=Math.max(1,Math.round(S.w*k)),ch=Math.max(1,Math.round(S.h*k)),dpr=devicePixelRatio||1;
+ cv.style.width=cw+'px';cv.style.height=ch+'px';cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
+ paint(cv.getContext('2d'),k*dpr,g);
+ const info=$('info');
+ info.textContent=g.n.toLocaleString('de-DE')+' Punkte · '+S.w+' × '+S.h+' px'+(g.n>60000?' · viele Punkte, die SVG wird groß':'');
+ info.className=g.n>60000?'warn':'';
+}
+
+/* history + saving */
+const hist={a:[],i:-1};let ht=0;
+function commit(){const j=JSON.stringify(S);if(hist.a[hist.i]===j)return;hist.a=hist.a.slice(0,hist.i+1);hist.a.push(j);if(hist.a.length>100)hist.a.shift();hist.i=hist.a.length-1;syncUI()}
+function restore(d){hist.i+=d;Object.assign(S,JSON.parse(hist.a[hist.i]));syncUI();schedule();save()}
+function save(){try{localStorage.setItem('halftone-v1',JSON.stringify(S))}catch(e){}}
+function changed(){syncUI();schedule();save();clearTimeout(ht);ht=setTimeout(commit,350)}
+
+panel.addEventListener('input',e=>{
+ const el=e.target,k=el.id;if(!(k in S))return;
+ if(el.type==='checkbox')S[k]=el.checked;
+ else if(el.type==='color')S[k]=el.value;
+ else if(el.type==='number'){const v=Math.round(+el.value);if(!(v>=50&&v<=8000))return;S[k]=v}
+ else S[k]=parseFloat(el.value);
+ changed();
+});
+panel.addEventListener('change',e=>{
+ if(e.target.id==='fmt'&&e.target.value!=='custom'){const[w,h]=e.target.value.split('x').map(Number);S.w=w;S.h=h;changed()}
+ if(e.target.type==='number')syncUI();
+});
+panel.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v){S[b.dataset.k]=b.dataset.v;changed()}
+ else if(b.id==='swap'){[S.c1,S.bg]=[S.bg,S.c1];S.bgOn=true;changed()}
+ else if(b.id==='seed'){S.seed=1+Math.floor(Math.random()*99999);changed()}
+});
+
+/* presets */
+const PRE=[
+ ['Klassisch',{}],
+ ['Sonne',{type:'radial',radius:85,grid:'hex',gridAngle:0,spacing:20,c1:'#ff5a1f',bg:'#fff3d1'}],
+ ['Comic',{angle:135,spacing:16,c1:'#e6007e',bg:'#fff200',maxSize:150}],
+ ['Zwei Farben',{angle:90,c1:'#151515',bg:'#ff6a00',spacing:22,start:25,end:80}],
+ ['Farbwechsel',{colorOn:true,c1:'#2b3dff',c2:'#ff2bd6',bg:'#0d0d16',grid:'hex',gridAngle:0,minSize:25,maxSize:105,spacing:26,area:false}],
+ ['Linien',{shape:'line',gridAngle:30,spacing:18,maxSize:100,angle:0}],
+ ['Quadrat → Kreis',{shape:'square',shape2On:true,shape2:'circle',switchAt:45,scatter:35,gridAngle:0,spacing:30,maxSize:105,area:false,minSize:10}],
+ ['Rahmen',{type:'edge',start:0,end:70,curve:1.4,spacing:20,c1:'#1d3b2a',bg:'#f1efe6'}],
+ ['Sterne',{shape:'star',type:'radial',radius:110,spacing:34,gridAngle:0,grid:'hex',jitterSize:20,c1:'#ffd400',bg:'#101a3a',maxSize:120}],
+ ['Organisch',{jitterPos:70,jitterSize:45,gridAngle:0,spacing:20,angle:300,curve:1.6,c1:'#3a2a1a',bg:'#efe4cf'}]
+];
+const keep=()=>({w:S.w,h:S.h,pngScale:S.pngScale});
+$('presets').innerHTML='<button type="button" class="surp" data-p="-1">Überrasch mich</button>'+PRE.map(([t],i)=>`<button type="button" data-p="${i}">${t}</button>`).join('');
+$('presets').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-p]');if(!b)return;const i=+b.dataset.p;
+ if(i>=0){Object.assign(S,DEF,PRE[i][1],keep())}
+ else{
+  const r=Math.random,pick=a=>a[Math.floor(r()*a.length)];
+  const pal=pick([['#111111','#ffffff'],['#e6007e','#fff200'],['#ff5a1f','#fff3d1'],['#2b3dff','#f4f1ea'],['#ffffff','#141414'],['#0c6b4f','#e9f3e1'],['#ff2b2b','#111111'],['#4b2bff','#ffd84b']]);
+  Object.assign(S,DEF,keep(),{type:pick(['linear','linear','radial','edge']),angle:Math.round(r()*360),cx:Math.round(20+r()*60),cy:Math.round(20+r()*60),radius:Math.round(50+r()*90),grid:pick(['square','hex']),spacing:Math.round(12+r()*30),gridAngle:pick([0,15,30,45,45]),shape:pick(SHAPES)[0],curve:Math.round((.5+r()*2)*20)/20,c1:pal[0],bg:pal[1],seed:1+Math.floor(r()*99999)});
+  if(S.shape==='line')S.maxSize=100;
+ }
+ changed();
+});
+
+/* exports */
+let DL=null;
+try{window.claude?.use?.('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+const msg=t=>{$('msg').textContent=t};
+function svgString(){
+ const g=getBuild();
+ let o=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${S.w}" height="${S.h}" viewBox="0 0 ${S.w} ${S.h}">\n`;
+ if(S.bgOn)o+=`<rect width="${S.w}" height="${S.h}" fill="${S.bg}"/>\n`;
+ for(const[c,a]of g.groups)o+=`<path fill="${c}" d="${a.join('')}"/>\n`;
+ return o+'</svg>\n';
+}
+async function offer(name,data){
+ if(!DL){
+  if(!window.claude){const u=URL.createObjectURL(data),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg('Gespeichert: '+name);return}
+  msg('Herunterladen ist in dieser Ansicht nicht verfügbar. Nutze „SVG-Code kopieren“.');return}
+ try{await DL.save({filename:name,data});msg('Gespeichert: '+name)}
+ catch(e){const c=e&&e.code;msg(c==='declined'?'Download abgebrochen.':c==='rate_limited'?'Kurz warten und nochmal versuchen.':c==='host_unavailable'?'Diese App kann keine Dateien speichern. Öffne die Seite im Browser oder am Computer.':'Download hat nicht geklappt'+(c?' ('+c+')':'')+'.')}
+}
+const base=()=>`halftone-verlauf-${S.w}x${S.h}`;
+$('dlSvg').addEventListener('click',()=>offer(base()+'.svg',new Blob([svgString()],{type:'image/svg+xml'})));
+$('dlPng').addEventListener('click',()=>{
+ const sc=S.pngScale,c=document.createElement('canvas');c.width=S.w*sc;c.height=S.h*sc;
+ const x=c.getContext('2d');if(!x){msg('PNG zu groß für diesen Browser, kleinere Größe wählen.');return}
+ msg('PNG wird erstellt …');
+ paint(x,sc,getBuild());
+ c.toBlob(b=>{if(!b){msg('PNG zu groß für diesen Browser, kleinere Größe wählen.');return}offer(base()+(sc>1?'@'+sc+'x':'')+'.png',b)},'image/png');
+});
+$('copySvg').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(svgString());msg('SVG-Code kopiert. In Illustrator, Figma oder Inkscape einfach einfügen.')}catch(e){msg('Kopieren wurde vom Browser blockiert.')}});
+$('pngScale').addEventListener('change',e=>{S.pngScale=+e.target.value;save()});
+$('undo').addEventListener('click',()=>{if(hist.i>0)restore(-1)});
+$('redo').addEventListener('click',()=>{if(hist.i<hist.a.length-1)restore(1)});
+addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='z'||e.target.type==='number')return;
+ e.preventDefault();if(e.shiftKey){if(hist.i<hist.a.length-1)restore(1)}else if(hist.i>0)restore(-1);
+});
+
+const ro=new ResizeObserver(schedule);ro.observe(stage);
+addEventListener('resize',schedule);
+
+function start(d){
+ if(d&&d.S)for(const k in DEF)if(k in d.S)S[k]=d.S[k];
+ hist.a=[JSON.stringify(S)];hist.i=0;
+ syncUI();render();
+}
+const H=window.claude?.hot;
+H?.snapshot?.(()=>({S}));
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>
